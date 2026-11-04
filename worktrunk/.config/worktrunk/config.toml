@@ -4,11 +4,17 @@
 worktree-path = "~/.worktrees/{{ repo }}/{{ branch | sanitize }}"
 
 # Copy gitignored files (node_modules, .env, build caches) from the main checkout
-# before anything starts, so a new worktree is ready to run.
-pre-start = "wt step copy-ignored"
+# in the background, so the worktree opens straight away. Wait for it to finish
+# before running anything that needs node_modules.
+post-start = "wt step copy-ignored"
 
 # Close the Rex session the "New Worktree" palette action opened for this branch.
 post-remove = "rex kill '{{ repo }}/{{ branch }}' >/dev/null 2>&1 || true"
+
+[step.copy-ignored]
+# Big caches that get rewritten often, so their copy-on-write clones stop being
+# shared quickly. Cheaper to rebuild per worktree.
+exclude = [".jest/", "android/app/build/"]
 
 [aliases]
 # The branch's dev server port, stable per branch: `wt port`.
