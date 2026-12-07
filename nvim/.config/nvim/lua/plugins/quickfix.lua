@@ -2,10 +2,6 @@ vim.pack.add({
 	{ src = "https://github.com/stevearc/quicker.nvim" },
 })
 
-vim.keymap.set("n", "<leader>co", function()
-	require("quicker").toggle()
-end)
-
 require("quicker").setup({
 	keys = {
 		{
@@ -24,3 +20,7 @@ require("quicker").setup({
 		},
 	},
 })
+
+vim.keymap.set("n", "<leader>co", function()
+	require("quicker").toggle()
+end)
