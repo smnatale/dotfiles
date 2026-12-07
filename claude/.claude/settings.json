@@ -11,20 +11,10 @@
     "type": "command",
     "command": "bash ~/.claude/statusline-command.sh"
   },
-  "extraKnownMarketplaces": {
-    "cursor-plugins": {
-      "source": {
-        "source": "github",
-        "repo": "cursor/plugins"
-      }
-    }
-  },
+  "extraKnownMarketplaces": {},
   "clawdFileProgressEnabled": true,
   "theme": "dark-ansi",
   "editorMode": "normal",
   "autoCompactEnabled": true,
-  "remoteControlAtStartup": false,
-  "enabledPlugins": {
-    "pstack@cursor-plugins": true
-  }
+  "remoteControlAtStartup": false
 }
