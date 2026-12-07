@@ -6,3 +6,12 @@
 .zsh_sessions/
 .zcompdump*
 *.zwc
+
+# claude: only track config, ignore runtime state
+claude/.claude/*
+!claude/.claude/CLAUDE.md
+!claude/.claude/settings.json
+!claude/.claude/statusline-command.sh
+!claude/.claude/hooks/
+!claude/.claude/skills/
+claude/.claude/skills/synced/

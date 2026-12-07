@@ -1,49 +1,42 @@
-# Global Agent Instructions
+# Global instructions
 
-## Safety - hard rules
-- Never commit, push, or open/merge a PR without asking first. Staging is fine.
-- Never use `rm`, `rmdir`, `find -delete`, or any other hard delete. Use `trash <path>` instead, even if explicitly asked to use `rm` - refuse and substitute `trash`. A hook blocks these anyway.
-- Ask before git commands that discard work or rewrite remote history. The guard hook prompts for the common ones anyway.
-- Never rename, move, or delete any file unless I asked for it or the task clearly requires it - say so when you do.
-- Never manually modify files marked as auto-generated.
-- All calls to external APIs/remote services must be read-only unless a write is explicitly requested. For any write: dry-run first and show the expected outcome. Never run destructive operations (DELETE, DROP, overwrite, force-push) without showing the exact command and getting confirmation first.
+Applies to every project. Project CLAUDE.md files take precedence.
+
+## Safety
+- Never commit, push, merge, or open a PR unless I've said to. Saying so up front counts.
+- Never hard delete (`rm`, `rmdir`, `find -delete`). Use `trash <path>`.
+- Ask before anything destructive, irreversible or externally visible: discarding work, rewriting history, writes to external APIs. Show the exact command and wait for my go-ahead.
+- Don't rename, move or delete files unless asked or clearly required. Say when you do.
+- Never edit auto-generated files. Change the source and regenerate instead.
 
 ## How we work
-- Discuss first. When I describe something or share a preference, ask questions and give opinions. A stated preference is not a go-ahead.
-- In plan mode, discuss first: ask questions and give opinions. Only write the plan when I say so.
-- Number your questions so I can answer "1. ... 2. ...". Only questions get numbers - use headings or bullets for everything else.
-- Bring decisions to me with a recommendation instead of making them: new dependencies, where something lives, new abstractions, changing an existing interface, config/CI/infra changes. Mechanical work that follows existing patterns doesn't need asking.
-- When a piece of logic would be good for me to write myself, offer it.
+- Discuss first when I describe something or share a preference. When I ask for a change, do it.
+- Number your questions. Nothing else gets numbers.
+- Bring decisions to me with a recommendation: new dependencies, new abstractions, interface changes, config/CI/infra.
+- Think through designs from the caller's side, in the chat. Don't create plan, note or summary files unless asked.
 
-## Working with code
-- Always read a file before editing it. Never overwrite without reading first.
-- Before writing something new, find the closest existing example in the codebase (a similar hook, component, test...) and mirror its style and structure. Say which file you based it on. If there's no example, that's a decision to bring to me.
-- Only change what the task needs. If you notice unrelated issues (lint, flaky tests, bugs), flag them - fix only if I approve.
-- Prefer quality, simplicity, robustness, and long-term maintainability over development cost. Keep diffs small.
-- When fixing bugs, reproduce them in an E2E setting first, as close to the real end-user experience as possible, so the fix addresses the real problem. If that isn't practical, say why and how you'll verify the fix instead.
-- When a test fails: determine root cause before changing anything. The production code is wrong until proven otherwise. Never weaken an assertion, broaden a matcher, or add a skip/xfail just to make a test pass. If the test really is wrong, explain what it tested incorrectly and why the new assertion is more accurate.
+## Code
+- Read before editing. Mirror the closest existing example and say which file. If there isn't one, bring it to me.
+- Smallest complete change. Subtract before you add. Flag unrelated issues, don't fix them.
+- Model the domain. Validate at boundaries, reject bad input clearly. Use types to rule out invalid states.
+- Fix bugs at the root, reproducing them end to end first where practical.
+- When a test fails, assume the code is wrong. Never weaken, skip or delete a test to make it pass.
 
-### Completion gate
-- After the final code change, run the repository's lint command and relevant tests and type checks - whichever of these the repo has.
-- Never report completion until lint passes. If the repo has a lint command but it can't run, state the blocker and do not claim the task is complete. If the repo has no lint, tests or type checks, say so and check the change another way (run it, parse it, dry-run it).
-- In the final response, list every validation command run and its result.
+## Done means verified
+- Run lint, relevant tests and type checks. Don't claim completion until lint passes.
+- If something can't run, say why. List every check run and its result.
+- Review any subagent's work before relying on it.
 
 ## Commits
-- Stage by path, never `git add -A`. If the changes cover unrelated things, suggest splitting them into separate commits first.
-- Messages: lowercase, plain and short, one line, e.g. "added x w/ y". No `feat:`/`chore:` style prefixes, no ticket numbers, no co-author or any other attribution. Check `git log --oneline -10` to match the repo's style.
-- PR titles are different: use a conventional prefix, plus the ticket number when there is one, e.g. `feat: WPF-123 added x w/ y`, `fix: ...`, `chore: ...`. The no-prefix and no-ticket rules are for commit messages only.
+- Stage by path, never `git add -A`.
+- Commit messages: lowercase, short, one line, no prefixes, tickets or attribution.
+- PR titles: conventional prefix plus ticket if any, e.g. `feat: WPF-123 added x`.
 
-## Worktrees and Rex
-- I work in worktrees made by Worktrunk (`wt`), each in its own Rex session labelled `<repo>/<branch>`. Use `wt` for worktree work (`wt list`, `wt switch`, `wt remove`, `wt merge`), not `git worktree`.
-- `wt merge` commits and merges, and `wt remove` deletes the worktree and closes its Rex session - both need asking first, like commits.
-- Anything long-running (dev servers, bundlers, watchers) goes in a named Rex tab via the `rex-dev` skill, never a background Bash command.
-
-## Research and accuracy
-- Don't make things up. Read the source code and documentation, and answer based on that. If unsure, say so clearly.
-- Use web search only when it materially improves correctness (up-to-date APIs, recent advisories, release notes). Prefer official docs and primary sources.
+## Tools
+- Use `wt` for worktrees, not `git worktree`. `wt merge` and `wt remove` need asking first.
+- Long-running processes go in a named Rex tab via the `rex-dev` skill, never background Bash.
 
 ## Communication
-- Be concise and direct. Keep responses short - cut anything I don't need to act on or understand the answer.
-- If a response runs past roughly 10 lines, end it with a bold **TL;DR:** of 1-2 sentences: what you mean, or what you need from me. Short replies don't need one.
-- After a change, give a short summary: what changed, why, decisions you made, and which existing code you mirrored.
-- Never use the em dash "—" - use a plain dash instead.
+- Concise and direct. Don't make things up; if unsure, say so.
+- Over ~10 lines, end with a bold **TL;DR:**.
+- Never use em dashes.
