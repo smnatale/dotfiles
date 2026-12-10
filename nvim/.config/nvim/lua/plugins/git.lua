@@ -5,7 +5,9 @@ vim.pack.add({
 	{ src = "https://github.com/smnatale/remark.nvim" },
 })
 
-require("gitsigns").setup()
+require("gitsigns").setup({
+	current_line_blame = true,
+})
 
 require("remark").setup({
 	open = "current",
