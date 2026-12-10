@@ -1,7 +1,7 @@
 {
   "plugins": {
     "SchemaStore.nvim": {
-      "rev": "49f52cae39778aac063ed42de79e0bf19666efef",
+      "rev": "29a31ff8c72c34590cac43af55e954cd9c19d830",
       "src": "https://github.com/b0o/SchemaStore.nvim"
     },
     "blink.cmp": {
@@ -34,7 +34,7 @@
       "src": "https://github.com/rafamadriz/friendly-snippets"
     },
     "gitsigns.nvim": {
-      "rev": "3a807e2df9b8cf65997d49d41842d6229b484eed",
+      "rev": "43522561d6c6db677c3fc45c875c9680247eee61",
       "src": "https://github.com/lewis6991/gitsigns.nvim"
     },
     "lualine.nvim": {
@@ -111,11 +111,11 @@
       "src": "https://github.com/stevearc/quicker.nvim"
     },
     "remark.nvim": {
-      "rev": "bd7ac308ee085b983f84b37c00554f37f751de64",
+      "rev": "4ce0791398e6da55b4a7476dd1e20c88b8cfc489",
       "src": "https://github.com/smnatale/remark.nvim"
     },
     "render-markdown.nvim": {
-      "rev": "a67f826164c38c836fc6060f32b275c4c43317a7",
+      "rev": "d0eec75532054052517b493f70d9e804fb40a35c",
       "src": "git@github.com:meanderingprogrammer/render-markdown.nvim"
     },
     "telescope-frecency.nvim": {
