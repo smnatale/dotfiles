@@ -16,5 +16,8 @@
   "theme": "dark-ansi",
   "editorMode": "normal",
   "autoCompactEnabled": true,
-  "remoteControlAtStartup": false
+  "remoteControlAtStartup": false,
+  "enabledPlugins": {
+    "typescript-lsp@claude-plugins-official": true
+  }
 }
