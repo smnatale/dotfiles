@@ -35,3 +35,10 @@ vim.keymap.set("n", "N", "Nzzzv", { desc = "Previous search result centered" })
 
 -- Paste without replacing paste with what you are highlighted over
 vim.keymap.set("n", "<leader>p", '"_dP', { desc = "Paste without replacing register" })
+
+-- Show diagnostic float
+vim.keymap.set("n", "<leader>d", function()
+	vim.diagnostic.open_float({
+		border = "rounded",
+	})
+end)
