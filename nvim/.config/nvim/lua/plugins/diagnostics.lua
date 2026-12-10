@@ -3,7 +3,9 @@ vim.pack.add({
 })
 
 vim.diagnostic.config({
-	underline = true,
+	underline = {
+		severity = { min = vim.diagnostic.severity.INFO },
+	},
 	virtual_text = false,
 	update_in_insert = false,
 	severity_sort = true,
