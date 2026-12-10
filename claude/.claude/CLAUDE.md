@@ -38,5 +38,4 @@ Applies to every project. Project CLAUDE.md files take precedence.
 
 ## Communication
 - Concise and direct. Don't make things up; if unsure, say so.
-- Over ~10 lines, end with a bold **TL;DR:**.
 - Never use em dashes.
