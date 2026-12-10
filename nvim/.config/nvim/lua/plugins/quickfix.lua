@@ -20,7 +20,3 @@ require("quicker").setup({
 		},
 	},
 })
-
-vim.keymap.set("n", "<leader>co", function()
-	require("quicker").toggle()
-end)
