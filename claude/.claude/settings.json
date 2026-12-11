@@ -11,13 +11,23 @@
     "type": "command",
     "command": "bash ~/.claude/statusline-command.sh"
   },
-  "extraKnownMarketplaces": {},
+  "enabledPlugins": {
+    "typescript-lsp@claude-plugins-official": true,
+    "readable@claude-mods": true,
+    "statusline@claude-mods": true
+  },
+  "extraKnownMarketplaces": {
+    "claude-mods": {
+      "source": {
+        "source": "github",
+        "repo": "smnatale/claude-mods"
+      }
+    }
+  },
   "clawdFileProgressEnabled": true,
   "theme": "dark-ansi",
   "editorMode": "normal",
   "autoCompactEnabled": true,
   "remoteControlAtStartup": false,
-  "enabledPlugins": {
-    "typescript-lsp@claude-plugins-official": true
-  }
+  "tui": "fullscreen"
 }
