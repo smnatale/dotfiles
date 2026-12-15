@@ -25,3 +25,6 @@ export VISUAL="nvim"
 
 # color scheme
 export BAT_THEME="Catppuccin Mocha"
+
+# claude code: draw pictures in rex (ghostty-based, not detected by name)
+[[ $TERM_PROGRAM == rex ]] && export CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1
