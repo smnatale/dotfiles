@@ -13,7 +13,7 @@
 - Mirror the closest existing example and name the file.
 - Smallest complete change. Prefer removing code to adding layers, flags or special cases. Flag unrelated issues; don't fix them.
 - Use the type system to catch errors. Make invalid states unrepresentable. Don't bypass the type checker with escape hatches.
-- Reproduce bugs before fixing them, where practical.
+- Use the `repro` skill for any bug fix.
 - If a test fails, assume the code is wrong. Never weaken, skip or delete a test; bring it to me.
 
 ## Verification
