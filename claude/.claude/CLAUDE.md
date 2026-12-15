@@ -10,7 +10,7 @@
 - Delegate broad searches, noisy checks and well-specified chunks to subagents. Do small or sequential edits yourself.
 
 ## Code
-- Mirror the closest existing example and name the file.
+- Mirror the closest existing example and name it in your report.
 - Smallest complete change. Prefer removing code to adding layers, flags or special cases. Flag unrelated issues; don't fix them.
 - Let the type system catch errors. Make invalid states unrepresentable. No escape hatches.
 - If a test fails, assume the code is wrong. Never weaken, skip or delete a test; bring it to me.
