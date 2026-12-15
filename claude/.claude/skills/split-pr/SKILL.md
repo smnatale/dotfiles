@@ -13,7 +13,7 @@ My current branch is never modified, checked out elsewhere, rebased or pushed. A
    - which files, or parts of files, go in it
    - each slice must pass lint, type checks, tests and CI with only the slices below it, so it can be merged on its own. Order slices so dependencies come first.
 3. Wait for my ok.
-4. Create a temporary worktree in the scratchpad off the base branch with `git worktree add --detach <path> <base>`. Use `git worktree` here, not `wt`, because this worktree is throwaway and shouldn't get a Rex session. Install dependencies with the package manager the lockfile points to. For each slice, branch off the previous slice (the first one off base), then:
+4. Create a temporary worktree in the scratchpad off the base branch with `git worktree add --detach <path> <base>`. Use `git worktree` here, not `wt` (an exception to the CLAUDE.md rule), because this worktree is throwaway and shouldn't get a Rex session. Install dependencies with the package manager the lockfile points to. For each slice, branch off the previous slice (the first one off base), then:
    - cherry-pick whole commits that fit entirely in the slice
    - otherwise bring the changes over from my branch with `git checkout <branch> -- <file>` or by applying selected hunks, and commit
 5. On each slice, run the repo's lint, type check and test commands (find them in `package.json`, `Justfile`, `Makefile`, `.github/workflows`). If a slice fails, move code between slices until it passes. Tell me about any change to the plan from step 2.

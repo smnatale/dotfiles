@@ -14,7 +14,7 @@ Never fix a bug you have not reproduced. A guessed fix is worse than no fix.
    Paste the output that shows the failure.
 3. If you cannot reproduce it, add logging once to narrow it down. If it still does not reproduce, remove the logging, report what you tried, and stop. Do not fix it.
 4. Find the cause, not the symptom. Name the `file:line` where the behaviour goes wrong. The cause must explain the whole reproduction. If it explains only part, keep looking.
-5. If the repo has tests near the affected code, turn the reproduction into a failing test in that framework. Run it and confirm it fails for the bug, not for a setup error. If there are no tests nearby, keep the script and do not add a test setup.
+5. If the repo has tests near the affected code, turn the reproduction into a failing test in that framework. Run it and confirm it fails for the bug, not for a setup error. If there are no tests nearby, keep the script in the scratchpad and do not add a test setup.
 6. Fix it with the smallest change. Never edit an existing test to make it pass.
 7. Verify: the new test passes, the original reproduction now gives C, and lint, type checks and related tests pass.
 8. Report:

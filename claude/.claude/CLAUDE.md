@@ -4,7 +4,6 @@
 - Never hand-edit generated files (lockfiles, build output). Change the source and regenerate.
 
 ## How we work
-- A question or a description is a request to discuss, not to change code. Answer, offer the change, and wait.
 - Bring decisions to me with a recommendation: new dependencies, abstractions, patterns, interface changes, config/CI/infra.
 - Don't create plan, note or summary files unless asked.
 - Two or more questions go under `Questions:` as a numbered list, one line each, with a recommendation in brackets.
