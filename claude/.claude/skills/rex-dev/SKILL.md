@@ -13,8 +13,8 @@ Long-running processes always go in a named Rex tab in my session, never in a ba
 2. Work out the port:
    - mobile bundlers (Expo, React Native) always use 8081. Bare React Native apps have the port built in, and only one app runs on the simulator at a time anyway.
    - everything else uses `wt port`, a fixed port per branch, so worktrees can run side by side.
-3. Check the port is free: `lsof -nP -iTCP:<port> -sTCP:LISTEN`. If it's taken, find out who has it (`lsof -a -p <pid> -d cwd` gives the worktree) and tell me. Ask before stopping it - it may be another worktree's session.
-4. Reuse a tab rather than open a duplicate. `rex window ls -s "$REX_SESSION"` - if a tab with the same label exists and its process is still running, use it. Label tabs by role: `metro`, `web`, `api`, `storybook`...
+3. Check the port is free: `lsof -nP -iTCP:<port> -sTCP:LISTEN`. If it's taken, find out who has it (`lsof -a -p <pid> -d cwd` gives the worktree) and tell me. Ask before stopping it, because it may be another worktree's session.
+4. Reuse a tab rather than open a duplicate. Run `rex window ls -s "$REX_SESSION"`. If a tab with the same label exists and its process is still running, use it. Label tabs by role: `metro`, `web`, `api`, `storybook`...
 5. Open the tab without taking focus, in the worktree:
    ```sh
    rex window new -s "$REX_SESSION" metro -c "$PWD" --focus=false --keep-open --json -- npx expo start --port 8081
@@ -23,4 +23,4 @@ Long-running processes always go in a named Rex tab in my session, never in a ba
 6. Verify with `rex capture -s "$REX_SESSION" -b <block> --trim`. Wait until it says it's ready (a URL, "Waiting on", "ready in"...) or shows an error. Check again after making changes rather than assuming it reloaded.
 7. Tell me the tab name and the URL or port.
 
-To restart, send `ctrl+c` with `rex send-key`, check with a capture, then start it again in the same tab with `rex send` and `rex send-key enter`. Don't close tabs I might be using - ask first.
+To restart, send `ctrl+c` with `rex send-key`, check with a capture, then start it again in the same tab with `rex send` and `rex send-key enter`. Don't close tabs I might be using. Ask first.

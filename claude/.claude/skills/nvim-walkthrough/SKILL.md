@@ -1,7 +1,8 @@
 ---
 name: nvim-walkthrough
-description: Load a guided review of code changes into my Neovim: the quickfix list holds each change in the order to read it, labelled, with notes only where the code isn't obvious or a decision was made, shown inline as hint diagnostics. Use only when I ask for a walkthrough or run /nvim-walkthrough.
+description: Load a guided review of code changes into my Neovim: the quickfix list holds each change in the order to read it, labelled, with notes only where the code isn't obvious or a decision was made, shown inline as hint diagnostics.
 argument-hint: "[git range]"
+disable-model-invocation: true
 ---
 
 I review changes in Neovim, not in the chat. Put the changes in my quickfix list in the order that makes them easiest to understand, with a note only where the code isn't obvious or you made a decision.
