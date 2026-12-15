@@ -127,6 +127,71 @@ test('an indented detail line stays with its question', async ($, on) => {
   await ui.unmount()
 })
 
+test('a question with a bracketed recommendation still goes in the box', async ($, on) => {
+  engine(on)
+  const ui = await $.ui.mount(reply('Questions:\n1. Which flavour? (Recommend vanilla.)\n2. Ship it?'))
+
+  expect((await ui.find({ type: 'Text', text: /^Questions$/ }))?.props.color).toBe('warning')
+  expect(await ui.find({ type: 'Text', text: /Recommend vanilla\./ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a recommendation with brackets inside, or two notes, still counts as a question', async ($, on) => {
+  engine(on)
+  const ui = await $.ui.mount(reply('Questions:\n1. Which API? (Recommend fetch(), it is built in.)\n2. Ship it? (Recommend yes.) (lint is green)'))
+
+  expect((await ui.find({ type: 'Text', text: /^Questions$/ }))?.props.color).toBe('warning')
+  await ui.unmount()
+})
+
+test('a question mark earlier in the text does not make it a question', async ($, on) => {
+  engine(on)
+  const ui = await $.ui.mount(reply('1. Did it build? (yes) then I ran tests (all green)\n2. Ship it?'))
+
+  expect(await ui.find({ type: 'Text', text: /^Questions$/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a numbered list ending in a bracket without a question is a plain list', async ($, on) => {
+  engine(on)
+  const ui = await $.ui.mount(reply('# Steps\n\n1. Build it (fast).\n2. Ship it?'))
+
+  expect(await ui.find({ type: 'Text', text: /^Questions$/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a warning paragraph goes in a red box', async ($, on) => {
+  engine(on)
+  const ui = await $.ui.mount(reply('## Plan\n\nDone.\n\n**Warning:** the key is in plain text.'))
+
+  expect((await ui.find({ type: 'Text', text: /^Warning$/ }))?.props.color).toBe('error')
+  expect(await ui.find({ type: 'Text', text: /\*\*/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /the key is in plain text\./ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a warning with a link, a list or its label on its own line keeps its box', async ($, on) => {
+  engine(on)
+  for (const text of [
+    '## Plan\n\n**Warning:** the token is exposed at https://example.com/settings.',
+    '## Plan\n\n**Warning:** these files will be overwritten:\n- a.json\n- b.json',
+    '## Plan\n\n**Warning:**\nThis drops the prod table.',
+  ]) {
+    const ui = await $.ui.mount(reply(text))
+    expect((await ui.find({ type: 'Text', text: /^Warning$/ }))?.props.color).toBe('error')
+    expect(await ui.find({ type: 'Text', text: /^Warning:$/ })).toBeUndefined()
+    await ui.unmount()
+  }
+})
+
+test('a paragraph that only mentions a warning stays plain', async ($, on) => {
+  engine(on)
+  const ui = await $.ui.mount(reply('## Plan\n\nThe validator gave one **Warning:** no icon.'))
+
+  expect(await ui.find({ type: 'Text', text: /^Warning$/ })).toBeUndefined()
+  await ui.unmount()
+})
+
 test('inline code inside bold is drawn as code, without backticks', async ($, on) => {
   engine(on)
   const ui = await $.ui.mount(reply('## Plan\n\nThen **run `x` now**.\n\n**Use `y`:**'))
@@ -144,6 +209,24 @@ test('a closing question is drawn in the question colour', async ($, on) => {
 
   expect((await ui.find({ type: 'Text', text: /^Want me to commit\?$/ }))?.props.color).toBe('warning')
   expect((await ui.find({ type: 'Text', text: /^Why now\? Because\.$/ }))?.props.color).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a closing paragraph with an earlier question is not drawn as a question', async ($, on) => {
+  engine(on)
+  const ui = await $.ui.mount(reply('## Plan\n\nWhy did it fail? (timeout) I raised the retry limit (now 5)'))
+
+  const ask = await ui.find({ type: 'Text', text: /^Why did it fail/ })
+  expect(ask).toBeDefined()
+  expect(ask?.props.color).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a closing question with a bracketed recommendation is drawn in the question colour', async ($, on) => {
+  engine(on)
+  const ui = await $.ui.mount(reply('## Plan\n\nWant me to commit? (Recommend yes.)'))
+
+  expect((await ui.find({ type: 'Text', text: /^Want me to commit\? $/ }))?.props.color).toBe('warning')
   await ui.unmount()
 })
 

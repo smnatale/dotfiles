@@ -8,6 +8,7 @@ type Palette = {
   code: Color
   marker: Color
   question: Color
+  alert: Color
   ok: Color
   bad: Color
   number: Color
@@ -22,6 +23,7 @@ const palette: Palette = {
   code: 'permission',
   marker: 'suggestion',
   question: 'warning',
+  alert: 'error',
   ok: 'success',
   bad: 'error',
   number: 'planMode',
@@ -33,6 +35,7 @@ type Segment =
   | { kind: 'heading'; level: number; text: string; isDim?: boolean }
   | { kind: 'lead'; text: string; isDim?: boolean }
   | { kind: 'questions'; title: string; items: string[] }
+  | { kind: 'warning'; text: string }
   | { kind: 'paragraph'; text: string; isDim?: boolean; isAsk?: boolean }
   | { kind: 'list'; items: ListItem[]; isDim?: boolean }
 
@@ -44,6 +47,8 @@ const NUMBERED = /^\d+\.\s+/
 // Tested against the line with its bold and code marks stripped, so `**Questions:**` and `**Questions**:` both match.
 const QUESTIONS_TITLE = /^Questions?:?$/i
 const CONTINUATION = /^\s+\S/
+// A paragraph opening `**Warning:**` or `**Warning**:`, drawn in a box of its own.
+const WARNING = /^\*\*Warning:?\*\*:?\s*/i
 const FENCE = /^\s*(```|~~~)/
 
 const LIST_ITEM = /^(\s*)([-*+]|\d+\.)\s+(.*)$/
@@ -52,8 +57,27 @@ const RICH = /^\s*(\||>|<|---|\*\*\*|```|~~~)|\[[^\]]*\]\(|https?:\/\//m
 
 const plain = (text: string) => text.replace(/\*\*|__|`/g, '').trim()
 
+// Ends with `?`, optionally followed by bracketed notes such as a recommendation, which may hold brackets of their own.
+const asks = (text: string) => {
+  let rest = text.trimEnd()
+  while (rest.endsWith(')')) {
+    // Peel one whole bracket group off the end, nested brackets included.
+    let depth = 0
+    let at = rest.length - 1
+    for (; at >= 0; at--) {
+      if (rest[at] === ')') depth++
+      else if (rest[at] === '(' && --depth === 0) break
+    }
+    if (at < 0) return false
+    rest = rest.slice(0, at).trimEnd()
+  }
+  return rest.endsWith('?')
+}
+
 // A markdown block we can draw ourselves: a paragraph or a flat or nested list.
 const classify = (block: string): Segment => {
+  // Before RICH, so a warning that holds a link or a list keeps its box; its body is drawn by the engine.
+  if (WARNING.test(block)) return { kind: 'warning', text: block.replace(WARNING, '').trim() }
   if (RICH.test(block)) return { kind: 'markdown', text: block }
 
   const lines = block.split('\n')
@@ -92,7 +116,8 @@ const blocks = (lines: string[]): Segment[] => {
     if (FENCE.test(line)) isInFence = !isInFence
     // A list may start straight under a paragraph line, as in "Checks:" then "- lint clean".
     const isListStart = !isInFence && LIST_ITEM.test(line) && block.length > 0 && !LIST_ITEM.test(block[0] ?? '')
-    if (isListStart && !RICH.test(block.join('\n'))) end()
+    // A warning keeps the list under it, so the list stays in its box.
+    if (isListStart && !RICH.test(block.join('\n')) && !WARNING.test(block[0] ?? '')) end()
     if (!isInFence && line.trim() === '') end()
     else block.push(line)
   }
@@ -200,7 +225,7 @@ export const segment = (text: string): Segment[] => {
         else if (items.length > 0 && CONTINUATION.test(next)) items[items.length - 1] += `\n${next.trim()}`
         else break
       }
-      const isQuestion = (item: string) => (item.split('\n')[0] ?? '').endsWith('?')
+      const isQuestion = (item: string) => asks(item.split('\n')[0] ?? '')
       if (items.length > 0 && items.every(isQuestion)) {
         flush()
         segments.push({ kind: 'questions', title: hasTitle ? plain(line).replace(/:$/, '') : 'Questions', items })
@@ -215,7 +240,8 @@ export const segment = (text: string): Segment[] => {
       }
     }
 
-    const lead = LEAD.exec(line.trim())
+    // A bold "Warning:" line on its own is a warning, not a lead: leave it with the lines below.
+    const lead = WARNING.test(line.trim()) ? null : LEAD.exec(line.trim())
     if (lead) {
       flush()
       segments.push({ kind: 'lead', text: plain(lead[1] ?? '') })
@@ -228,7 +254,7 @@ export const segment = (text: string): Segment[] => {
   flush()
   quietChecks(segments)
   const last = segments[segments.length - 1]
-  if (last?.kind === 'paragraph' && last.text.endsWith('?')) last.isAsk = true
+  if (last?.kind === 'paragraph' && asks(last.text)) last.isAsk = true
   return segments
 }
 
@@ -250,7 +276,7 @@ const quietChecks = (segments: Segment[]) => {
       section.push(next)
     }
     if (section.some(s => FAILURE.test(textOf(s)))) return
-    for (const s of section) if (s.kind !== 'markdown' && s.kind !== 'questions') s.isDim = true
+    for (const s of section) if (s.kind !== 'markdown' && s.kind !== 'questions' && s.kind !== 'warning') s.isDim = true
   })
 }
 
@@ -336,6 +362,19 @@ export const register: Register = on => {
                       {inline(item, `q${i}-${n}-t`)}
                     </Box>
                   ))}
+                </Box>
+              )
+            case 'warning':
+              return (
+                <Box key={`w${i}`} flexDirection="column" borderStyle="round" borderColor={palette.alert} paddingX={1}>
+                  <Text color={palette.alert} weight="bold">
+                    Warning
+                  </Text>
+                  {RICH.test(s.text) || s.text.split('\n').some(l => LIST_ITEM.test(l)) ? (
+                    <Markdown text={s.text} />
+                  ) : (
+                    inline(s.text, `w${i}-t`)
+                  )}
                 </Box>
               )
           }

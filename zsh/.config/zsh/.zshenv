@@ -28,3 +28,8 @@ export BAT_THEME="Catppuccin Mocha"
 
 # claude code: draw pictures in rex (ghostty-based, not detected by name)
 [[ $TERM_PROGRAM == rex ]] && export CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1
+
+# claude code: load mods from wherever dots is cloned (this file links into dots/zsh/.config/zsh)
+dots=${${(%):-%x}:A:h:h:h:h}
+export CLAUDE_CODE_PLUGIN_DIRS="$dots/claude/.claude/mods/readable:$dots/claude/.claude/mods/imageview"
+unset dots

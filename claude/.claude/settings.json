@@ -11,9 +11,6 @@
     "type": "command",
     "command": "bash ~/.claude/statusline-command.sh"
   },
-  "env": {
-    "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods/readable:~/.claude/mods/imageview"
-  },
   "enabledPlugins": {
     "typescript-lsp@claude-plugins-official": true
   },

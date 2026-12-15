@@ -11,7 +11,7 @@ Applies to every project. Project CLAUDE.md files take precedence.
 
 ## How we work
 - Discuss first when I describe something or share a preference. When I ask for a change, do it.
-- Two or more questions go under a `Questions:` line as a numbered list. End each item's first line with `?` and put any recommendation on an indented line below it. A single question goes on its own as the last paragraph, not numbered. Nothing else gets numbers.
+- Two or more questions go under a `Questions:` line as a numbered list, one line per item, no blank lines between. End each question with `?`, then any recommendation in brackets, e.g. `1. Should X? (Recommend Y.)`. A single question goes on its own as the last paragraph, not numbered. Nothing else gets numbers.
 - Bring decisions to me with a recommendation: new dependencies, new abstractions, interface changes, config/CI/infra.
 - Think through designs from the caller's side, in the chat. Don't create plan, note or summary files unless asked.
 
@@ -45,4 +45,5 @@ Applies to every project. Project CLAUDE.md files take precedence.
 
 ## Communication
 - Concise and direct. Don't make things up; if unsure, say so.
+- Put each warning (security risk, data loss, something broken I should know about) in its own paragraph starting `**Warning:**`.
 - Never use em dashes.
