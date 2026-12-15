@@ -1,0 +1,6 @@
+{
+  "name": "imageview",
+  "version": "0.1.0",
+  "description": "Thumbnails of the images you paste above the prompt, instead of bare [Image #n] tags",
+  "types": "./types/index.d.ts"
+}
