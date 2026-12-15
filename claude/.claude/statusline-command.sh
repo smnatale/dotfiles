@@ -40,6 +40,14 @@ until_reset() {
   t=$(time_until "$1") && printf ' %s(%s)%s' "$OVERLAY" "$t" "$RESET"
 }
 
+# Token count, short: 850, 45k, 1.2M.
+tokens() {
+  local n=${1%.*}
+  if [ "$n" -ge 1000000 ]; then printf '%d.%dM' $((n / 1000000)) $((n % 1000000 / 100000))
+  elif [ "$n" -ge 1000 ]; then printf '%dk' $((n / 1000))
+  else printf '%d' "$n"; fi
+}
+
 # Join args with a separator (first arg), skipping empty ones.
 join() {
   local sep=$1 out="" p
@@ -56,7 +64,7 @@ width() {
 }
 
 # One jq call, one field per line.
-{ read -r model; read -r five; read -r five_reset; read -r week; read -r week_reset; read -r ctx; read -r cached; read -r warm; read -r cache_expires; read -r dir; } < <(
+{ read -r model; read -r five; read -r five_reset; read -r week; read -r week_reset; read -r ctx; read -r cached; read -r warm; read -r cache_expires; read -r recache; read -r dir; } < <(
   jq -r '
     .model.display_name,
     .rate_limits.five_hour.used_percentage,
@@ -67,6 +75,7 @@ width() {
     .prompt_cache.caching_observed,
     .prompt_cache.warm,
     .prompt_cache.expires_at,
+    .prompt_cache.recache_tokens_if_cold,
     (.workspace.current_dir // .cwd)
     | . // ""' <<< "$input")
 
@@ -76,12 +85,14 @@ model_seg="" five_seg="" five_rs="" week_seg="" week_rs="" ctx_seg="" cache_seg=
 [ -n "$week" ] && week_seg=$(pct 7d "$week") && week_rs=${week_reset:+$(until_reset "$week_reset")}
 [ -n "$ctx" ] && ctx_seg=$(pct ctx "$ctx")
 
-# Prompt cache: time until it goes cold, or "cold". Hidden until caching has been seen.
+# Prompt cache: time until it goes cold, or "cold" with the tokens the next message re-caches.
+# Hidden until caching has been seen.
 if [ "$cached" = true ]; then
   if [ "$warm" = true ] && [ -n "$cache_expires" ] && t=$(time_until "$cache_expires"); then
     cache_seg="${SUBTEXT}cache ${GREEN}${t}${RESET}"
   else
     cache_seg="${SUBTEXT}cache ${RED}cold${RESET}"
+    [ -n "$recache" ] && cache_seg+=" ${OVERLAY}($(tokens "$recache"))${RESET}"
   fi
 fi
 
