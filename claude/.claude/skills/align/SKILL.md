@@ -1,6 +1,6 @@
 ---
-name: say-it-back
-description: Restate my request and the problem behind it in clear words so I can confirm we are aligned before work starts. Use for /say-it-back after a long, dictated, unclear or complex prompt.
+name: align
+description: Restate my request and the problem behind it in clear words so I can confirm we are aligned before work starts. Use for /align after a long, dictated, unclear or complex prompt.
 disable-model-invocation: true
 ---
 
