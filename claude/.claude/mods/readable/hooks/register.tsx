@@ -1,4 +1,4 @@
-import type { Color, Register } from 'claude-code'
+import type { Color, ElementTable, Register } from 'claude-code'
 
 // What each part of a reply is drawn in. Text colours only: the terminal's background shows through.
 type Palette = {
@@ -280,7 +280,104 @@ const quietChecks = (segments: Segment[]) => {
   })
 }
 
+type ToolCall = { tool: string; input: unknown; isRunning: boolean; isErrored: boolean; isInterrupted: boolean }
+
+const VERBS: Record<string, string> = {
+  Bash: 'Ran', Read: 'Read', Write: 'Wrote', Edit: 'Edited', NotebookEdit: 'Edited', Grep: 'Searched',
+  Glob: 'Listed', WebFetch: 'Fetched', WebSearch: 'Searched the web for', Agent: 'Delegated', Skill: 'Loaded',
+}
+
+const field = (input: unknown, ...keys: string[]) => {
+  if (input === null || typeof input !== 'object') return undefined
+  for (const key of keys) {
+    const value: unknown = Reflect.get(input, key)
+    if (typeof value === 'string' && value.trim() !== '') return value.split('\n')[0]
+  }
+  return undefined
+}
+
+// Long paths read as their last part, and a leading `cd <dir> &&` adds nothing.
+const shorten = (target: string) =>
+  target
+    .replace(/^cd\s+\S+\s*(?:&&|;)\s*/, '')
+    .replace(/(?<![\w:/.~])(?:~|\.{1,2})?(?:\/[\w.@-]+)+\/([\w.@-]+)/g, '$1')
+
+// A call as a verb, then what it acted on, as in "Ran ls -la" or "Read register.tsx".
+export const toolLabel = (call: ToolCall) => {
+  const target = field(call.input, 'command', 'file_path', 'notebook_path', 'path', 'pattern', 'url', 'query', 'skill', 'description')
+  return {
+    verb: VERBS[call.tool] ?? call.tool.replace(/^mcp__([^_]+)__/, '$1 '),
+    target: target === undefined || /^https?:/.test(target) ? target : shorten(target),
+  }
+}
+
+const callState = (calls: readonly ToolCall[]): { mark: string; color: Color } =>
+  calls.some(c => c.isErrored)
+    ? { mark: '✘', color: palette.bad }
+    : calls.some(c => c.isInterrupted)
+      ? { mark: '◌', color: palette.marker }
+      : calls.some(c => c.isRunning)
+        ? { mark: '◌', color: palette.heading }
+        : { mark: '●', color: palette.ok }
+
 export const register: Register = on => {
+  // Tool calls draw as one dim line each, so they don't crowd the reply.
+  // A collapsed call is drawn here, without its result; ctrl+o still shows the engine's full row.
+  // A group lists each call, as in "Ran ls · Read hooks.json". Past the room it keeps the latest calls that fit,
+  // after a count of the rest, so a live group shows what runs now: "+3 earlier · Ran wc -l register.tsx".
+  const toolLine = ({ Box, Text }: ElementTable<'terminal'>, columns: number, calls: readonly ToolCall[]) => {
+    const { mark, color } = callState(calls)
+    // Less the gutter and a column of slack.
+    const room = Math.max(20, columns - 4)
+    const labels = calls.map(call => ({ ...toolLabel(call), isErrored: call.isErrored }))
+    const lengthOf = (l: { verb: string; target?: string }) => l.verb.length + (l.target === undefined ? 0 : l.target.length + 1)
+    const shown: typeof labels = []
+    let length = 0
+    for (const l of [...labels].reverse()) {
+      const next = length + lengthOf(l) + (shown.length > 0 ? 3 : 0)
+      const earlier = labels.length - shown.length - 1
+      // Always keep the latest call; a long one is cut at the edge.
+      if (shown.length > 0 && next + (earlier > 0 ? `+${earlier} earlier · `.length : 0) > room) break
+      shown.unshift(l)
+      length = next
+    }
+    const earlier = labels.length - shown.length
+    const prefix = earlier > 0 ? `+${earlier} earlier · ` : ''
+    return (
+      <Box marginTop={1} flexDirection="row">
+        <Box width={2} flexShrink={0}>
+          <Text color={color}>{mark}</Text>
+        </Box>
+        <Box flexGrow={1}>
+          <Text wrap="truncate-end" dimColor>
+            {prefix === '' ? null : <Text dimColor>{prefix}</Text>}
+            {shown.map((l, n) => (
+              <Text key={`c${n}`} dimColor>
+                {n > 0 ? ' · ' : ''}
+                <Text weight="bold" color={l.isErrored ? palette.bad : undefined} dimColor={!l.isErrored || undefined}>{l.verb}</Text>
+                {l.target === undefined ? null : (
+                  <Text color={l.isErrored ? palette.bad : palette.code} dimColor={!l.isErrored || undefined}>{` ${l.target}`}</Text>
+                )}
+              </Text>
+            ))}
+          </Text>
+        </Box>
+      </Box>
+    )
+  }
+
+  on('ui.render', { component: 'ToolUse' }, ($, e, next) => {
+    if (e.surface !== 'terminal' || e.props.isExpanded) return next(e)
+    return toolLine($.ui.resolve(e), e.viewport?.columns ?? 100, [e.props])
+  })
+
+  on('ui.render', { component: 'ToolGroup' }, ($, e, next) => {
+    // A failed or interrupted call also clears isCallsOnly; those groups stay compact, the failed call in red.
+    const hasFailure = e.props.calls.some(c => c.isErrored || c.isInterrupted)
+    if (e.surface !== 'terminal' || e.props.isExpanded || !(e.props.isCallsOnly || hasFailure)) return next(e)
+    return toolLine($.ui.resolve(e), e.viewport?.columns ?? 100, e.props.calls)
+  })
+
   on('ui.render', { component: 'AssistantMessage' }, ($, e, next) => {
     if (e.surface !== 'terminal' || e.props.isSummary) return next(e)
 

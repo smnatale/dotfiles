@@ -1,5 +1,6 @@
 import type { On } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
+import { toolLabel } from './register'
 
 const engine = (on: On) =>
   on('ui.render', ($, e) => {
@@ -275,5 +276,99 @@ test('numbers and arrows are coloured', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: /^3$/ })).toBeUndefined()
   expect((await ui.find({ type: 'Text', text: /^→$/ }))?.props.color).toBe('suggestion')
   expect((await ui.find({ type: 'Text', text: /^->$/ }))?.props.color).toBe('suggestion')
+  await ui.unmount()
+})
+
+const toolCall = (isExpanded: boolean) =>
+  ({
+    plugin: 'readable',
+    surface: 'terminal',
+    component: 'ToolUse',
+    requestId: 'call',
+    viewport: { columns: 100, rows: 40 },
+    props: {
+      tool_use_id: 'call',
+      tool: 'Bash',
+      input: { command: 'ls -la\necho two' },
+      isRunning: false,
+      isErrored: false,
+      isInterrupted: false,
+      isExpanded,
+    },
+  }) as const
+
+test('a collapsed tool call is one line', async ($, on) => {
+  engine(on)
+  const ui = await $.ui.mount(toolCall(false))
+
+  expect((await ui.find({ type: 'Text', text: /^Ran$/ }))?.props.weight).toBe('bold')
+  expect((await ui.find({ type: 'Text', text: /^ ls -la$/ }))?.props.color).toBe('permission')
+  expect((await ui.find({ type: 'Text', text: /^●$/ }))?.props.color).toBe('success')
+  expect(await ui.find({ type: 'Text', text: 'engine' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('an expanded tool call is left to the engine', async ($, on) => {
+  engine(on)
+  const ui = await $.ui.mount(toolCall(true))
+
+  expect((await ui.find({ type: 'Text' }))?.text).toBe('engine')
+  await ui.unmount()
+})
+
+test('tool labels drop a leading cd and keep only the last part of a path', async () => {
+  const label = (input: unknown) => toolLabel({ tool: 'Bash', input, isRunning: false, isErrored: false, isInterrupted: false })
+  expect(label({ command: 'cd /a/b && ls /Users/sam/x/hooks' }).target).toBe('ls hooks')
+  expect(label({ command: 'curl https://example.com/a/b' }).target).toBe('curl https://example.com/a/b')
+})
+
+test('a group with a failed call stays one line, the failed call in red', async ($, on) => {
+  engine(on)
+  const call = { tool: 'Bash', isRunning: false, isInterrupted: false }
+  const ui = await $.ui.mount({
+    plugin: 'readable',
+    surface: 'terminal',
+    component: 'ToolGroup',
+    requestId: 'group',
+    viewport: { columns: 100, rows: 40 },
+    props: {
+      calls: [
+        { ...call, tool_use_id: 'a', input: { command: 'ls' }, isErrored: false },
+        { ...call, tool_use_id: 'b', input: { command: 'cat missing.txt' }, isErrored: true },
+      ],
+      isActive: false,
+      isExpanded: false,
+      isCallsOnly: false,
+    },
+  })
+
+  expect((await ui.find({ type: 'Text', text: /^ ls$/ }))?.props.color).toBe('permission')
+  expect((await ui.find({ type: 'Text', text: /^ cat missing\.txt$/ }))?.props.color).toBe('error')
+  expect((await ui.find({ type: 'Text', text: /^✘$/ }))?.props.color).toBe('error')
+  expect(await ui.find({ type: 'Text', text: 'engine' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a group too long for its room keeps the latest calls after a count of the rest', async ($, on) => {
+  engine(on)
+  const call = { tool: 'Bash', isRunning: false, isErrored: false, isInterrupted: false }
+  const ui = await $.ui.mount({
+    plugin: 'readable',
+    surface: 'terminal',
+    component: 'ToolGroup',
+    requestId: 'group',
+    viewport: { columns: 50, rows: 40 },
+    props: {
+      calls: ['one', 'two', 'three', 'four', 'five'].map(word => ({ ...call, tool_use_id: word, input: { command: `echo ${word}` } })),
+      isActive: false,
+      isExpanded: false,
+      isCallsOnly: true,
+    },
+  })
+
+  expect((await ui.find({ type: 'Text', text: /^\+3 earlier · $/ }))?.text).toBe('+3 earlier · ')
+  expect((await ui.find({ type: 'Text', text: /^ echo five$/ }))?.text).toBe(' echo five')
+  expect((await ui.find({ type: 'Text', text: /^ echo four$/ }))?.text).toBe(' echo four')
+  expect(await ui.find({ type: 'Text', text: /^ echo three$/ })).toBeUndefined()
   await ui.unmount()
 })
