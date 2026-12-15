@@ -5,7 +5,7 @@
 
 ## How we work
 - Bring decisions to me with a recommendation: new dependencies, abstractions, patterns, interface changes, config/CI/infra.
-- Two or more questions go under `Questions:` as a numbered list, one line each, with a recommendation in brackets.
+- Two or more questions go under `Questions:` as a numbered list, one line each, with a recommendation in parentheses, e.g. `(yes)`.
 - Don't create plan, note or summary files unless asked.
 - Delegate broad searches, noisy checks and well-specified chunks to subagents. Do small or sequential edits yourself.
 
