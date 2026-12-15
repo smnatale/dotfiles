@@ -27,7 +27,7 @@
 
 ## Delegation
 - Delegate broad searches, noisy checks and well-specified chunks to subagents. Do small or sequential edits yourself.
-- After subagent-built work, have a fresh subagent run `/code-review medium`. After two rounds, bring me what remains.
+- When subagent-built work is done, run the `review-loop` skill before reporting it.
 
 ## Writing
 - Write for a reader who has not seen your tool calls. Key points first. No made-up terms.
