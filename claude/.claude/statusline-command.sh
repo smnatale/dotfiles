@@ -1,5 +1,5 @@
 #!/bin/bash
-# Compact status line: model | 5h | 7d | ctx | branch
+# Compact status line: 5h · 7d │ ctx · cache  ...  branch · model, stretched to the terminal width
 # Catppuccin Mocha foregrounds only; background stays the terminal's.
 input=$(cat)
 
@@ -24,25 +24,70 @@ pct() {
   printf '%s%s %s%s%%%s' "$SUBTEXT" "$1" "$color" "$n" "$RESET"
 }
 
+# Time until an epoch-seconds moment: 3d4h, 2h14m, 9m. Fails if it has passed.
+time_until() {
+  local s=$(( ${1%.*} - $(date +%s) )) d h m
+  [ "$s" -gt 0 ] || return 1
+  d=$((s / 86400)) h=$((s % 86400 / 3600)) m=$((s % 3600 / 60))
+  if [ "$d" -gt 0 ]; then printf '%dd%dh' "$d" "$h"
+  elif [ "$h" -gt 0 ]; then printf '%dh%dm' "$h" "$m"
+  else printf '%dm' "$m"; fi
+}
+
+# Time until a rate limit resets, in overlay. Silent if past.
+until_reset() {
+  local t
+  t=$(time_until "$1") && printf ' %s(%s)%s' "$OVERLAY" "$t" "$RESET"
+}
+
+# Join args with a separator (first arg), skipping empty ones.
+join() {
+  local sep=$1 out="" p
+  shift
+  for p in "$@"; do [ -n "$p" ] && out=${out:+$out$sep}$p; done
+  printf '%s' "$out"
+}
+
+# Visible width in columns: colors stripped, multibyte characters counted once.
+width() {
+  local s
+  s=$(printf '%s' "$1" | sed $'s/\033\\[[0-9;]*m//g')
+  printf '%d' "${#s}"
+}
+
 # One jq call, one field per line.
-{ read -r model; read -r five; read -r week; read -r ctx; read -r dir; } < <(
+{ read -r model; read -r five; read -r five_reset; read -r week; read -r week_reset; read -r ctx; read -r cached; read -r warm; read -r cache_expires; read -r dir; } < <(
   jq -r '
     .model.display_name,
     .rate_limits.five_hour.used_percentage,
+    .rate_limits.five_hour.resets_at,
     .rate_limits.seven_day.used_percentage,
+    .rate_limits.seven_day.resets_at,
     .context_window.used_percentage,
+    .prompt_cache.caching_observed,
+    .prompt_cache.warm,
+    .prompt_cache.expires_at,
     (.workspace.current_dir // .cwd)
     | . // ""' <<< "$input")
 
-parts=()
-[ -n "$model" ] && parts+=("${MAUVE}${model}${RESET}")
-[ -n "$five" ] && parts+=("$(pct 5h "$five")")
-[ -n "$week" ] && parts+=("$(pct 7d "$week")")
-[ -n "$ctx" ] && parts+=("$(pct ctx "$ctx")")
+model_seg="" five_seg="" five_rs="" week_seg="" week_rs="" ctx_seg="" cache_seg="" git_seg=""
+[ -n "$model" ] && model_seg="${MAUVE}${model}${RESET}"
+[ -n "$five" ] && five_seg=$(pct 5h "$five") && five_rs=${five_reset:+$(until_reset "$five_reset")}
+[ -n "$week" ] && week_seg=$(pct 7d "$week") && week_rs=${week_reset:+$(until_reset "$week_reset")}
+[ -n "$ctx" ] && ctx_seg=$(pct ctx "$ctx")
+
+# Prompt cache: time until it goes cold, or "cold". Hidden until caching has been seen.
+if [ "$cached" = true ]; then
+  if [ "$warm" = true ] && [ -n "$cache_expires" ] && t=$(time_until "$cache_expires"); then
+    cache_seg="${SUBTEXT}cache ${GREEN}${t}${RESET}"
+  else
+    cache_seg="${SUBTEXT}cache ${RED}cold${RESET}"
+  fi
+fi
 
 # Git status for the session dir, styled like the p10k prompt: branch ⇣1⇡2 *1 ~1 +1 !2 ?3
-# (behind/ahead, stashes, conflicts, staged, unstaged, untracked). A branch icon marks the main
-# checkout, a fork icon a linked worktree. Silent outside a repo.
+# (behind/ahead, stashes, conflicts, staged, unstaged, untracked).
+# Silent outside a repo.
 if [ -n "$dir" ] && [ -d "$dir" ]; then
   g=(git -C "$dir" --no-optional-locks)
   if status=$("${g[@]}" status --porcelain=v2 --branch 2>/dev/null); then
@@ -62,11 +107,8 @@ if [ -n "$dir" ] && [ -d "$dir" ]; then
     done <<< "$status"
     [ "$branch" = "(detached)" ] && branch="@${oid:0:8}"
     stashes=$("${g[@]}" rev-list --walk-reflogs --count refs/stash 2>/dev/null)
-    { read -r gdir; read -r cdir; } < <("${g[@]}" rev-parse --path-format=absolute --git-dir --git-common-dir)
-    icon=$'\xee\x82\xa0'  # nf branch
-    [ "$gdir" != "$cdir" ] && icon=$'\xef\x90\x82'  # nf fork
 
-    seg="${SAPPHIRE}${icon} ${branch}"
+    seg="${SAPPHIRE}${branch}"
     if [ "$behind" -gt 0 ] || [ "$ahead" -gt 0 ]; then
       seg+=" "
       [ "$behind" -gt 0 ] && seg+="⇣${behind}"
@@ -77,13 +119,25 @@ if [ -n "$dir" ] && [ -d "$dir" ]; then
     [ "$staged" -gt 0 ] && seg+=" ${YELLOW}+${staged}"
     [ "$unstaged" -gt 0 ] && seg+=" ${YELLOW}!${unstaged}"
     [ "$untracked" -gt 0 ] && seg+=" ${TEAL}?${untracked}"
-    parts+=("${seg}${RESET}")
+    git_seg="${seg}${RESET}"
   fi
 fi
 
-sep=" ${OVERLAY}│${RESET} "
-out=""
-for p in "${parts[@]}"; do
-  [ -n "$out" ] && out="$out$sep$p" || out="$p"
+# Usage on the left, git and model pinned right, stretched to the terminal width. Claude Code
+# passes the width in COLUMNS and cuts lines within 4 columns of it, so stay inside that. If it
+# doesn't fit, drop the reset times, then fall back to one joined line.
+dot=" ${OVERLAY}·${RESET} "
+bar=" ${OVERLAY}│${RESET} "
+session=$(join "$dot" "$ctx_seg" "$cache_seg")
+right=$(join "$dot" "$git_seg" "$model_seg")
+max=$(( ${COLUMNS:-0} - 4 ))
+for limits in "$(join "$dot" "$five_seg$five_rs" "$week_seg$week_rs")" "$(join "$dot" "$five_seg" "$week_seg")"; do
+  left=$(join "$bar" "$limits" "$session")
+  gap=$(( max - $(width "$left") - $(width "$right") ))
+  [ "$gap" -ge 2 ] && break
 done
-printf '%s\n' "$out"
+if [ "$gap" -ge 2 ]; then
+  printf '%s%*s%s\n' "$left" "$gap" "" "$right"
+else
+  printf '%s\n' "$(join "$bar" "$left" "$right")"
+fi
