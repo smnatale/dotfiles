@@ -14,7 +14,8 @@
   "enabledPlugins": {
     "typescript-lsp@claude-plugins-official": true,
     "readable@claude-mods": true,
-    "statusline@claude-mods": true
+    "statusline@claude-mods": true,
+    "imageview@claude-mods": true
   },
   "extraKnownMarketplaces": {
     "claude-mods": {
@@ -25,9 +26,9 @@
     }
   },
   "clawdFileProgressEnabled": true,
+  "tui": "fullscreen",
   "theme": "dark-ansi",
   "editorMode": "normal",
   "autoCompactEnabled": true,
-  "remoteControlAtStartup": false,
-  "tui": "fullscreen"
+  "remoteControlAtStartup": false
 }
