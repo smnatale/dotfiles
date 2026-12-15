@@ -83,16 +83,18 @@ model_seg="" five_seg="" five_rs="" week_seg="" week_rs="" ctx_seg="" cache_seg=
 [ -n "$model" ] && model_seg="${MAUVE}${model}${RESET}"
 [ -n "$five" ] && five_seg=$(pct 5h "$five") && five_rs=${five_reset:+$(until_reset "$five_reset")}
 [ -n "$week" ] && week_seg=$(pct 7d "$week") && week_rs=${week_reset:+$(until_reset "$week_reset")}
-[ -n "$ctx" ] && ctx_seg=$(pct ctx "$ctx")
+# Context, once it's past half full.
+[ -n "$ctx" ] && [ "$(printf '%.0f' "$ctx")" -ge 50 ] && ctx_seg=$(pct ctx "$ctx")
 
 # Prompt cache: time until it goes cold, or "cold" with the tokens the next message re-caches.
-# Hidden until caching has been seen.
+# Hidden until caching has been seen, while more than 10m is left, and when re-caching is under 20k.
 if [ "$cached" = true ]; then
   if [ "$warm" = true ] && [ -n "$cache_expires" ] && t=$(time_until "$cache_expires"); then
-    cache_seg="${SUBTEXT}cache ${GREEN}${t}${RESET}"
-  else
+    [ $(( ${cache_expires%.*} - $(date +%s) )) -lt 600 ] && cache_seg="${SUBTEXT}cache ${GREEN}${t}${RESET}"
+  elif [ -z "$recache" ]; then
     cache_seg="${SUBTEXT}cache ${RED}cold${RESET}"
-    [ -n "$recache" ] && cache_seg+=" ${OVERLAY}($(tokens "$recache"))${RESET}"
+  elif [ "${recache%.*}" -ge 20000 ]; then
+    cache_seg="${SUBTEXT}cache ${RED}cold${RESET} ${OVERLAY}($(tokens "$recache"))${RESET}"
   fi
 fi
 
