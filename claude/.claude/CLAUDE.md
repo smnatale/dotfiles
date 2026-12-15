@@ -11,9 +11,16 @@ Applies to every project. Project CLAUDE.md files take precedence.
 
 ## How we work
 - Discuss first when I describe something or share a preference. When I ask for a change, do it.
-- Number your questions. Nothing else gets numbers.
+- Two or more questions go under a `Questions:` line as a numbered list. End each item's first line with `?` and put any recommendation on an indented line below it. A single question goes on its own as the last paragraph, not numbered. Nothing else gets numbers.
 - Bring decisions to me with a recommendation: new dependencies, new abstractions, interface changes, config/CI/infra.
 - Think through designs from the caller's side, in the chat. Don't create plan, note or summary files unless asked.
+
+## Orchestration
+- Act as orchestrator: plan, delegate, verify, report. Keep the main context lean.
+- Delegate broad searches, self-contained implementation chunks with a clear spec, and noisy check runs to subagents. Do small or tightly sequential edits yourself.
+- Give each subagent a complete brief: goal, files, constraints, what to return.
+- Subagents work in the main tree. Use a `wt` worktree only when parallel work would conflict.
+- After code changes, run `/code-review medium` on the diff. Drop false positives, fix clear-cut bugs, and bring me judgment calls with your take on each. I'll ask for a higher level when I want one.
 
 ## Code
 - Read before editing. Mirror the closest existing example and say which file. If there isn't one, bring it to me.
