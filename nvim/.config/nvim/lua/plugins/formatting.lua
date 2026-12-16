@@ -23,6 +23,9 @@ require("conform").formatters.vp_fmt = {
 	require_cwd = true,
 }
 
+-- only in projects with a biome.json; without one, falls through to prettier
+require("conform").formatters.biome = { require_cwd = true }
+
 for _, ft in ipairs({ "javascript", "javascriptreact", "typescript", "typescriptreact", "json", "jsonc", "css" }) do
-	require("conform").formatters_by_ft[ft] = { "vp_fmt", "prettierd", "prettier", stop_after_first = true }
+	require("conform").formatters_by_ft[ft] = { "vp_fmt", "biome", "prettierd", "prettier", stop_after_first = true }
 end
