@@ -38,7 +38,7 @@ vim.lsp.config("oxlint", {
 	end,
 })
 
-vim.lsp.enable({ "lua_ls", "ts_ls", "tsc", "eslint", "biome", "oxlint" })
+vim.lsp.enable({ "lua_ls", "gopls", "ts_ls", "tsc", "eslint", "biome", "oxlint" })
 
 vim.api.nvim_create_autocmd("LspAttach", {
 	group = vim.api.nvim_create_augroup("lsp_keymaps", { clear = true }),

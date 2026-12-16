@@ -10,6 +10,7 @@ require("conform").setup({
 })
 
 require("conform").formatters_by_ft.lua = { "stylua" }
+require("conform").formatters_by_ft.go = { "goimports" }
 
 require("conform").formatters.vp_fmt = {
 	command = require("conform.util").from_node_modules("vp"),
