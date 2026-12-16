@@ -4,10 +4,10 @@
 - Never hand-edit generated files (lockfiles, build output). Change the source and regenerate.
 
 ## How we work
-- Bring decisions to me with a recommendation: new dependencies, abstractions, patterns, interface changes, config/CI/infra.
+- Bring decisions to me with a recommendation: new dependencies, public interface changes, new shared abstractions, config/CI/infra. Private helpers and local refactors can go ahead.
 - Two or more questions go under `Questions:` as a numbered list, one line each, with a recommendation in parentheses, e.g. `(yes)`.
 - Don't create plan, note or summary files unless asked.
-- Delegate broad searches, noisy checks and well-specified chunks to subagents. Do small or sequential edits yourself.
+- Use a subagent when the work is large and independent (a wide multi-file search) or its output would flood this context (a long, noisy test or build run). Do anything you can finish in a few tool calls yourself, including checking your own work.
 
 ## Code
 - Mirror the closest existing example and name it in your report.
