@@ -1,6 +1,6 @@
 import type { On } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
-import { toolLabel } from './register'
+import { callDetail, toolLabel } from './register'
 
 const engine = (on: On) =>
   on('ui.render', ($, e) => {
@@ -349,26 +349,78 @@ test('a group with a failed call stays one line, the failed call in red', async 
   await ui.unmount()
 })
 
-test('a group too long for its room keeps the latest calls after a count of the rest', async ($, on) => {
-  engine(on)
-  const call = { tool: 'Bash', isRunning: false, isErrored: false, isInterrupted: false }
-  const ui = await $.ui.mount({
+const group = (calls: readonly string[]) =>
+  ({
     plugin: 'readable',
     surface: 'terminal',
     component: 'ToolGroup',
     requestId: 'group',
     viewport: { columns: 50, rows: 40 },
     props: {
-      calls: ['one', 'two', 'three', 'four', 'five'].map(word => ({ ...call, tool_use_id: word, input: { command: `echo ${word}` } })),
+      calls: calls.map(word => ({
+        tool: 'Bash',
+        isRunning: false,
+        isErrored: false,
+        isInterrupted: false,
+        tool_use_id: word,
+        input: { command: `echo ${word}` },
+        output: { stdout: word, stderr: '' },
+      })),
       isActive: false,
       isExpanded: false,
       isCallsOnly: true,
     },
-  })
+  }) as const
 
-  expect((await ui.find({ type: 'Text', text: /^\+3 earlier · $/ }))?.text).toBe('+3 earlier · ')
-  expect((await ui.find({ type: 'Text', text: /^ echo five$/ }))?.text).toBe(' echo five')
-  expect((await ui.find({ type: 'Text', text: /^ echo four$/ }))?.text).toBe(' echo four')
-  expect(await ui.find({ type: 'Text', text: /^ echo three$/ })).toBeUndefined()
+test('a group draws one line per call', async ($, on) => {
+  engine(on)
+  const ui = await $.ui.mount(group(['one', 'two', 'three']))
+
+  for (const word of ['one', 'two', 'three']) expect(await ui.find({ type: 'Text', text: exactly(` echo ${word}`) })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /earlier/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a long group shows its latest calls, and a click on the count shows the rest', async ($, on) => {
+  engine(on)
+  const ui = await $.ui.mount(group(['one', 'two', 'three', 'four', 'five', 'six', 'seven']))
+
+  expect((await ui.find({ type: 'Text', text: /earlier/ }))?.text).toBe('  +2 earlier')
+  expect(await ui.find({ type: 'Text', text: exactly(' echo two') })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: exactly(' echo seven') })).toBeDefined()
+  await ui.press({ key: 'earlier:group' })
+  expect(await ui.find({ type: 'Text', text: exactly(' echo one') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /earlier/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a click on a call shows its input and output, and a second click hides them', async ($, on) => {
+  engine(on)
+  const ui = await $.ui.mount(group(['one', 'two']))
+
+  expect(await ui.find({ type: 'Text', text: exactly('echo two') })).toBeUndefined()
+  await ui.press({ key: 'call:two' })
+  expect(await ui.find({ type: 'Text', text: exactly('echo two') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exactly('two') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exactly('echo one') })).toBeUndefined()
+  await ui.press({ key: 'call:two' })
+  expect(await ui.find({ type: 'Text', text: exactly('echo two') })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('an expanded call keeps the head of a long result', () => {
+  const output = { stdout: Array.from({ length: 20 }, (_, n) => `line ${n}`).join('\n'), stderr: '' }
+  const detail = callDetail({ tool: 'Bash', input: { command: 'seq 20' }, isRunning: false, isErrored: false, isInterrupted: false, output })
+  expect(detail.output.split('\n').length).toBe(12)
+  expect(detail.more).toBe('+8 more lines')
+})
+
+test('a running call is one line with a hollow mark', async ($, on) => {
+  engine(on)
+  const running = toolCall(false)
+  const ui = await $.ui.mount({ ...running, props: { ...running.props, isRunning: true } })
+
+  expect((await ui.find({ type: 'Text', text: /^◌$/ }))?.props.color).toBe('claude')
+  expect(await ui.find({ type: 'Text', text: exactly(' ls -la') })).toBeDefined()
   await ui.unmount()
 })

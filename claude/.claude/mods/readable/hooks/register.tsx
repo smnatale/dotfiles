@@ -1,4 +1,4 @@
-import type { Color, ElementTable, Register } from 'claude-code'
+import type { Color, ElementTable, EngineInterface, Register } from 'claude-code'
 
 // What each part of a reply is drawn in. Text colours only: the terminal's background shows through.
 type Palette = {
@@ -280,18 +280,20 @@ const quietChecks = (segments: Segment[]) => {
   })
 }
 
-type ToolCall = { tool: string; input: unknown; isRunning: boolean; isErrored: boolean; isInterrupted: boolean }
+type ToolCall = { tool: string; input: unknown; isRunning: boolean; isErrored: boolean; isInterrupted: boolean; output?: unknown }
 
 const VERBS: Record<string, string> = {
   Bash: 'Ran', Read: 'Read', Write: 'Wrote', Edit: 'Edited', NotebookEdit: 'Edited', Grep: 'Searched',
   Glob: 'Listed', WebFetch: 'Fetched', WebSearch: 'Searched the web for', Agent: 'Delegated', Skill: 'Loaded',
 }
 
-const field = (input: unknown, ...keys: string[]) => {
+const TARGET_KEYS = ['command', 'file_path', 'notebook_path', 'path', 'pattern', 'url', 'query', 'skill', 'description']
+
+const field = (input: unknown, keys: string[]) => {
   if (input === null || typeof input !== 'object') return undefined
   for (const key of keys) {
     const value: unknown = Reflect.get(input, key)
-    if (typeof value === 'string' && value.trim() !== '') return value.split('\n')[0]
+    if (typeof value === 'string' && value.trim() !== '') return value
   }
   return undefined
 }
@@ -304,78 +306,126 @@ const shorten = (target: string) =>
 
 // A call as a verb, then what it acted on, as in "Ran ls -la" or "Read register.tsx".
 export const toolLabel = (call: ToolCall) => {
-  const target = field(call.input, 'command', 'file_path', 'notebook_path', 'path', 'pattern', 'url', 'query', 'skill', 'description')
+  const target = field(call.input, TARGET_KEYS)?.split('\n')[0]
   return {
     verb: VERBS[call.tool] ?? call.tool.replace(/^mcp__([^_]+)__/, '$1 '),
     target: target === undefined || /^https?:/.test(target) ? target : shorten(target),
   }
 }
 
-const callState = (calls: readonly ToolCall[]): { mark: string; color: Color } =>
-  calls.some(c => c.isErrored)
+const callState = (call: ToolCall): { mark: string; color: Color } =>
+  call.isErrored
     ? { mark: '✘', color: palette.bad }
-    : calls.some(c => c.isInterrupted)
+    : call.isInterrupted
       ? { mark: '◌', color: palette.marker }
-      : calls.some(c => c.isRunning)
+      : call.isRunning
         ? { mark: '◌', color: palette.heading }
         : { mark: '●', color: palette.ok }
 
-export const register: Register = on => {
-  // Tool calls draw as one dim line each, so they don't crowd the reply.
-  // A collapsed call is drawn here, without its result; ctrl+o still shows the engine's full row.
-  // A group lists each call, as in "Ran ls · Read hooks.json". Past the room it keeps the latest calls that fit,
-  // after a count of the rest, so a live group shows what runs now: "+3 earlier · Ran wc -l register.tsx".
-  const toolLine = ({ Box, Text }: ElementTable<'terminal'>, columns: number, calls: readonly ToolCall[]) => {
-    const { mark, color } = callState(calls)
-    // Less the gutter and a column of slack.
-    const room = Math.max(20, columns - 4)
-    const labels = calls.map(call => ({ ...toolLabel(call), isErrored: call.isErrored }))
-    const lengthOf = (l: { verb: string; target?: string }) => l.verb.length + (l.target === undefined ? 0 : l.target.length + 1)
-    const shown: typeof labels = []
-    let length = 0
-    for (const l of [...labels].reverse()) {
-      const next = length + lengthOf(l) + (shown.length > 0 ? 3 : 0)
-      const earlier = labels.length - shown.length - 1
-      // Always keep the latest call; a long one is cut at the edge.
-      if (shown.length > 0 && next + (earlier > 0 ? `+${earlier} earlier · `.length : 0) > room) break
-      shown.unshift(l)
-      length = next
-    }
-    const earlier = labels.length - shown.length
-    const prefix = earlier > 0 ? `+${earlier} earlier · ` : ''
-    return (
-      <Box marginTop={1} flexDirection="row">
-        <Box width={2} flexShrink={0}>
-          <Text color={color}>{mark}</Text>
-        </Box>
-        <Box flexGrow={1}>
-          <Text wrap="truncate-end" dimColor>
-            {prefix === '' ? null : <Text dimColor>{prefix}</Text>}
-            {shown.map((l, n) => (
-              <Text key={`c${n}`} dimColor>
-                {n > 0 ? ' · ' : ''}
-                <Text weight="bold" color={l.isErrored ? palette.bad : undefined} dimColor={!l.isErrored || undefined}>{l.verb}</Text>
-                {l.target === undefined ? null : (
-                  <Text color={l.isErrored ? palette.bad : palette.code} dimColor={!l.isErrored || undefined}>{` ${l.target}`}</Text>
-                )}
-              </Text>
-            ))}
-          </Text>
-        </Box>
-      </Box>
-    )
-  }
+const OUTPUT_LINES = 12
 
+// The text of a result: a string as is, a shell result as its output, anything else as JSON.
+const outputText = (output: unknown) => {
+  if (output === undefined || output === null) return undefined
+  if (typeof output === 'string') return output
+  if (typeof output !== 'object') return String(output)
+  const shell = [Reflect.get(output, 'stdout'), Reflect.get(output, 'stderr')].filter(
+    (part): part is string => typeof part === 'string' && part.trim() !== '',
+  )
+  return shell.length > 0 ? shell.join('\n') : JSON.stringify(output, null, 2)
+}
+
+// An expanded call shows its whole input and the head of its result.
+export const callDetail = (call: ToolCall) => {
+  const input = field(call.input, TARGET_KEYS) ?? JSON.stringify(call.input, null, 2)
+  const lines = (outputText(call.output) ?? '').trimEnd().split('\n').filter((_, n, all) => all.length > 1 || all[0] !== '')
+  const more = lines.length - OUTPUT_LINES
+  return {
+    input,
+    output: lines.slice(0, OUTPUT_LINES).join('\n'),
+    more: more > 0 ? `+${more} more lines` : undefined,
+  }
+}
+
+// A group shows its latest calls; the rest wait behind a "+N earlier" line.
+export const GROUP_LIMIT = 5
+
+// What the person has clicked open. A reload starts with everything closed.
+const openCalls = new Set<string>()
+const openGroups = new Set<string>()
+
+const toggle = (set: Set<string>, id: string) => (set.has(id) ? set.delete(id) : set.add(id))
+
+// Tool calls draw as one dim line each, so they don't crowd the reply; a click on a line shows that call.
+// ctrl+o still shows the engine's full rows.
+const toolRows = (
+  $: EngineInterface,
+  { Box, Text, Button }: ElementTable<'terminal'>,
+  groupId: string,
+  calls: readonly (ToolCall & { tool_use_id?: string })[],
+) => {
+  const press = (set: Set<string>, id: string) => () => {
+    toggle(set, id)
+    $.ui.invalidate('ui.render')
+  }
+  const ids = calls.map((call, n) => call.tool_use_id ?? `${groupId}:${n}`)
+  const isAll = openGroups.has(groupId) || calls.length <= GROUP_LIMIT
+  const first = isAll ? 0 : calls.length - GROUP_LIMIT
+  return (
+    <Box marginTop={1} flexDirection="column">
+      {first === 0 ? null : (
+        <Button key={`earlier:${groupId}`} plain onPress={press(openGroups, groupId)}>
+          <Text dimColor>{`  +${first} earlier`}</Text>
+        </Button>
+      )}
+      {calls.slice(first).map((call, n) => {
+        const id = ids[first + n] ?? groupId
+        const { mark, color } = callState(call)
+        const { verb, target } = toolLabel(call)
+        const isOpen = openCalls.has(id)
+        const detail = isOpen ? callDetail(call) : undefined
+        return (
+          <Box key={`row:${id}`} flexDirection="column">
+            <Button key={`call:${id}`} plain onPress={press(openCalls, id)}>
+              <Box flexDirection="row">
+                <Box width={2} flexShrink={0}>
+                  <Text color={color}>{mark}</Text>
+                </Box>
+                <Box flexGrow={1}>
+                  <Text wrap="truncate-end" dimColor={!call.isErrored || undefined}>
+                    <Text weight="bold" color={call.isErrored ? palette.bad : undefined}>{verb}</Text>
+                    {target === undefined ? null : (
+                      <Text color={call.isErrored ? palette.bad : palette.code}>{` ${target}`}</Text>
+                    )}
+                  </Text>
+                </Box>
+              </Box>
+            </Button>
+            {detail === undefined ? null : (
+              <Box paddingLeft={2} flexDirection="column">
+                <Text color={palette.code}>{detail.input}</Text>
+                {detail.output === '' ? null : <Text dimColor>{detail.output}</Text>}
+                {detail.more === undefined ? null : <Text dimColor>{detail.more}</Text>}
+              </Box>
+            )}
+          </Box>
+        )
+      })}
+    </Box>
+  )
+}
+
+export const register: Register = on => {
   on('ui.render', { component: 'ToolUse' }, ($, e, next) => {
     if (e.surface !== 'terminal' || e.props.isExpanded) return next(e)
-    return toolLine($.ui.resolve(e), e.viewport?.columns ?? 100, [e.props])
+    return toolRows($, $.ui.resolve(e), e.props.tool_use_id, [e.props])
   })
 
   on('ui.render', { component: 'ToolGroup' }, ($, e, next) => {
     // A failed or interrupted call also clears isCallsOnly; those groups stay compact, the failed call in red.
     const hasFailure = e.props.calls.some(c => c.isErrored || c.isInterrupted)
     if (e.surface !== 'terminal' || e.props.isExpanded || !(e.props.isCallsOnly || hasFailure)) return next(e)
-    return toolLine($.ui.resolve(e), e.viewport?.columns ?? 100, e.props.calls)
+    return toolRows($, $.ui.resolve(e), e.requestId, e.props.calls)
   })
 
   on('ui.render', { component: 'AssistantMessage' }, ($, e, next) => {
