@@ -51,5 +51,6 @@ vim.api.nvim_create_autocmd("LspAttach", {
 		vim.keymap.set("n", "<leader>gr", vim.lsp.buf.references, opts)
 		vim.keymap.set("n", "<leader>h", vim.lsp.buf.hover, opts)
 		vim.keymap.set("n", "<leader>rn", vim.lsp.buf.rename, opts)
+		vim.keymap.set({ "n", "x" }, "<leader>ca", vim.lsp.buf.code_action, opts)
 	end,
 })
