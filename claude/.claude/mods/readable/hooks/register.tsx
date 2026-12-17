@@ -211,7 +211,7 @@ export const segment = (text: string): Segment[] => {
       continue
     }
 
-    // A numbered list whose every item is a question, with an optional "Questions:" line above.
+    // A numbered list under a "Questions:" line, or with no title, a numbered list whose every item is a question.
     // Blank lines between the title and its list are skipped; an indented line continues the item above.
     const hasTitle = QUESTIONS_TITLE.test(plain(line))
     let start = hasTitle ? i + 1 : i
@@ -226,7 +226,7 @@ export const segment = (text: string): Segment[] => {
         else break
       }
       const isQuestion = (item: string) => asks(item.split('\n')[0] ?? '')
-      if (items.length > 0 && items.every(isQuestion)) {
+      if (items.length > 0 && (hasTitle || items.every(isQuestion))) {
         flush()
         segments.push({ kind: 'questions', title: hasTitle ? plain(line).replace(/:$/, '') : 'Questions', items })
         i = j - 1

@@ -145,6 +145,15 @@ test('a recommendation with brackets inside, or two notes, still counts as a que
   await ui.unmount()
 })
 
+test('under a "Questions:" title, an item that does not end in a question mark still goes in the box', async ($, on) => {
+  engine(on)
+  const ui = await $.ui.mount(reply('Questions:\n1. Which flavour?\n2. What copy? For example, "Spendable balance". (please send it)\n3. Ship it? (yes)'))
+
+  expect((await ui.find({ type: 'Text', text: /^Questions$/ }))?.props.color).toBe('warning')
+  expect(await ui.find({ type: 'Text', text: /^3\. $/ })).toBeDefined()
+  await ui.unmount()
+})
+
 test('a question mark earlier in the text does not make it a question', async ($, on) => {
   engine(on)
   const ui = await $.ui.mount(reply('1. Did it build? (yes) then I ran tests (all green)\n2. Ship it?'))
